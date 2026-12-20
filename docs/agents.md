@@ -46,18 +46,20 @@ Appends one JSON line per Envelope to `path` (testing, shadow verification, asyn
 The legacy bridge worker/terminal (`t2t`) has been retired. Use one of:
 
 ```bash
-# Wrapper (machine-local, PATH includes ~/.local/bin)
-feishu-send "消息内容"
-echo "消息内容" | feishu-send
+# Repo-local scripts (versioned with the repo; no global install / no ~/.local/bin wrappers)
+<repo>/bin/feishu-send "消息内容"
+echo "消息内容" | <repo>/bin/feishu-send
+<repo>/bin/feishu-send --dry-run --text "先演练" --json
 
-# CLI (default config ~/.channel-loop/config.yaml; single channel/conversation defaults apply)
-channel-loop send --text "消息内容"
-channel-loop send --channel feishu-main --to swarm --text "reply" \
+# Equivalent CLI via repo-local entrypoint (resolves its own repo root and auto-builds dist if missing)
+<repo>/bin/channel-loop send --text "消息内容"
+<repo>/bin/channel-loop send --channel feishu-main --to swarm --text "reply" \
   --idempotency-key reply:7721321087723637728 --json
-channel-loop send --text "带图" --media /abs/pic.png --json
+<repo>/bin/channel-loop send --text "带图" --media /abs/pic.png --json
+# Or directly: node <repo>/dist/cli.js send --text "..."
 ```
 
-Wrapper paths: `/Users/sujie/.local/bin/feishu-send`, `/Users/sujie/.local/bin/channel-loop` (both point at this repo's `dist/cli.js`).
+`bin/feishu-send` and `bin/channel-loop` resolve the repository root from their own path, so they work from any cwd and on any machine after `git clone && npm ci && npm run build` (auto-build if `node_modules` exists).
 
 - `[发飞书]` prefix: `input.stripPrefixes` includes `[发飞书]`, so `feishu-send "[发飞书]内容"` sends `内容` (prefix stripped before validation/send; no duplicate). Legacy-style commands keep working.
 - Outbound always goes through daemon IPC → Outbox (`idem:<key>` idempotency, 15s content dedupe, retry, stuck recovery) → Feishu input verification → DOM readback of the new self message → returns `msgId` + screenshot. Sending fails safely if the daemon is not running (`--direct` bypasses IPC only for debugging).

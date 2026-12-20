@@ -1,7 +1,7 @@
 # loop 渠道器（channel-loop）调研报告
 
 - 日期：2026-12-20
-- 工作目录：`/Users/sujie/herdr-worker/channel-loop`
+- 工作目录：`~/herdr-worker/channel-loop`（相对 home 的本地工作目录）
 - 方法：只读阅读 `~/herdr-worker/feishu-login` 现有桥实现与笔记；GitHub REST API 抓取仓库元数据/README（原始 JSON/README 存在 `./data/`）；未安装/登录/发送任何消息，未改动 `feishu-login` 与 leader 目录。
 - 方向澄清（按 leader t2n 转达的用户最终拍板）：用户认可现有「loop + 浏览器/CDP + 真实登录态」这套做法（免申请机器人/免审核、能收发文本+图片、跑在真实账号上），目标是把它**落地成可开源仓库并做扩展化设计**（先飞书，后 Discord）。**所有 adapter 默认且只走浏览器 + 真实登录态（browser-cdp 驱动）：Feishu 用现有 CDP 桥方案；Discord 同样用浏览器登录真人账号 + CDP 操控——不接 bot token、不建 bot 应用、不做官方 bot gateway/官方 API 路线**（bot/官方 API 仅作为「明确不采用」的背景说明）。
 

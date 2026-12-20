@@ -1,6 +1,7 @@
-import { spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline/promises";
 import { INIT_CONFIG_TEMPLATE, defaultConfigPath, ensureStateDirs, expandHome, loadConfig } from "../core/config.js";
 import { createAdapter, runDaemon } from "../core/daemon.js";
 import { daemonInfoPath, ipcRequest, isPidAlive, readDaemonInfo } from "../core/ipc.js";
@@ -16,7 +17,7 @@ import type {
   OutboundMessage,
   SendResult,
 } from "../core/types.js";
-import { findChrome } from "../drivers/cdp/chrome.js";
+import { buildLaunchArgs, findChrome } from "../drivers/cdp/chrome.js";
 import { probeCdp } from "../drivers/cdp/client.js";
 
 const VERSION = "0.1.0";
@@ -120,6 +121,7 @@ Usage:
 Commands:
   init [--state-dir <dir>] [--force]      Create state dirs and example config
   doctor [--config <path>] [--channel <id>] [--json]
+  login [--config <path>] [--channel <id>]   Open headed Chrome to log in once
   run [--config <path>] [--channel <id>] [--once]
   status [--config <path>] [--json]
   send [--channel <id>] [--to <conversation>] (--text "..." | --stdin | --file <path>)
@@ -152,13 +154,17 @@ function cmdInit(parsed: ParsedArgs): number {
   }
   out(`State dir ready: ${stateDir}`);
   out("");
+  const detectedChrome = findChrome("auto");
+  out(`Detected Chrome: ${detectedChrome ?? "not found (set CHANNEL_LOOP_CHROME or driverConfig.chromePath)"}`);
   out("Next steps:");
   out("  1. Edit the config: set driverConfig.url (your tenant), conversation name, endpoints.");
-  out("  2. Log in once in the browser profile (or copy an existing logged-in Chrome profile dir):");
-  out(`       ${path.join(stateDir, "profiles", "<channel-id>", "chrome-profile")}`);
+  out("  2. Log in once (opens headed Chrome with the persistent profile; follow the prompts):");
+  out(`       channel-loop login --config ${configPath}`);
+  out("     (or copy an existing logged-in Chrome profile directory into:");
+  out(`       ${path.join(stateDir, "profiles", "<channel-id>", "chrome-profile")})`);
   out(`  3. Check everything: channel-loop doctor --config ${configPath}`);
   out(`  4. Run the daemon:   channel-loop run --config ${configPath}`);
-  out('  5. Send a message:  channel-loop send --config ... --channel feishu-main --to swarm --text "..."');
+  out('  5. Send a message:  ./bin/feishu-send "..."   (repo-local script; run from repo root)');
   return 0;
 }
 
@@ -297,6 +303,65 @@ function finishDoctor(checks: DoctorCheck[], json: boolean): number {
     }
   }
   return checks.every((c) => c.ok || !c.required) ? 0 : 1;
+}
+
+async function cmdLogin(parsed: ParsedArgs): Promise<number> {
+  const config = readConfigOrExit(parsed);
+  const channelId = flagStr(parsed, "channel") || (config.channels.length === 1 ? config.channels[0].id : undefined);
+  if (!channelId) {
+    process.stderr.write("login: --channel is required when multiple channels are configured\n");
+    return 2;
+  }
+  const channel = config.channels.find((c) => c.id === channelId);
+  if (!channel) {
+    process.stderr.write(`login: unknown channel "${channelId}"\n`);
+    return 2;
+  }
+  ensureStateDirs(config.stateDir);
+  const cfg = { ...channel.driverConfig, headless: false, autoLaunch: true };
+  const bin = findChrome(cfg.chromePath);
+  if (!bin) {
+    process.stderr.write("login: Chrome/Chromium not found. Set driverConfig.chromePath or CHANNEL_LOOP_CHROME.\n");
+    return 1;
+  }
+  fs.mkdirSync(cfg.profileDir, { recursive: true });
+  out(`Launching Chrome for login:\n  binary: ${bin}\n  profile: ${cfg.profileDir}\n  url: ${cfg.url}`);
+  const args = buildLaunchArgs(cfg);
+  const child: ChildProcess = spawn(bin, args, { stdio: "ignore" });
+  let spawnError: Error | undefined;
+  child.on("error", (e) => {
+    spawnError = e;
+  });
+  await new Promise((r) => setTimeout(r, 800));
+  if (spawnError) {
+    process.stderr.write(`login: failed to launch Chrome: ${spawnError.message}\n`);
+    return 1;
+  }
+  if (!process.stdin.isTTY) {
+    out("Non-interactive stdin: Chrome is running. Log in, then press Ctrl+C to close Chrome.");
+    await new Promise<void>((resolve) => {
+      const stop = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {}
+        resolve();
+      };
+      process.on("SIGINT", stop);
+      process.on("SIGTERM", stop);
+    });
+    return 0;
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  await rl.question(
+    "Log in in the opened window (stay on the messenger page), then press Enter here to close Chrome...\n",
+  );
+  rl.close();
+  try {
+    child.kill("SIGTERM");
+  } catch {}
+  await new Promise((r) => setTimeout(r, 1500));
+  out(`Closed Chrome. Verify with: channel-loop doctor --config ${config.configPath} --channel ${channelId}`);
+  return 0;
 }
 
 async function cmdRun(parsed: ParsedArgs): Promise<number> {
@@ -631,6 +696,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       return cmdInit(parsed);
     case "doctor":
       return cmdDoctor(parsed);
+    case "login":
+      return cmdLogin(parsed);
     case "run":
       return cmdRun(parsed);
     case "status":

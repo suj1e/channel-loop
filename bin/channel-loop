@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Repo-local channel-loop entrypoint (versioned with the repository).
+set -euo pipefail
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+REPO_ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+CLI="$REPO_ROOT/dist/cli.js"
+if [ ! -f "$CLI" ]; then
+  if [ ! -d "$REPO_ROOT/node_modules" ]; then
+    echo "[channel-loop] dist/cli.js missing and node_modules not installed. Run: cd \"$REPO_ROOT\" && npm ci && npm run build" >&2
+    exit 1
+  fi
+  echo "[channel-loop] dist/cli.js missing; building..." >&2
+  (cd "$REPO_ROOT" && npm run build >&2)
+  if [ ! -f "$CLI" ]; then
+    echo "[channel-loop] build failed; run: cd \"$REPO_ROOT\" && npm ci && npm run build" >&2
+    exit 1
+  fi
+fi
+exec node "$CLI" "$@"

@@ -6,7 +6,8 @@
   "license": "MIT",
   "bin": {
     "channel-loop": "./dist/cli.js",
-    "cloop": "./dist/cli.js"
+    "cloop": "./dist/cli.js",
+    "feishu-send": "./bin/feishu-send"
   },
   "files": [
     "dist",
@@ -28,7 +29,10 @@
     "lint": "biome check src tests",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dev": "tsx src/cli/index.ts"
+    "dev": "tsx src/cli/index.ts",
+    "start": "node dist/cli.js run",
+    "send": "node dist/cli.js send",
+    "login": "node dist/cli.js login"
   },
   "dependencies": {
     "yaml": "^2.6.1",

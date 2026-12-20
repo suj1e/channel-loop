@@ -10,7 +10,7 @@ Live cutover from legacy `feishu-login` bridge to channel-loop v0.1 in `~/.chann
 4. Daemon started headless via `nohup node dist/cli.js run --config ~/.channel-loop/config.yaml`; baseline recorded (14 historical messages, none dispatched).
 5. Outbound test sent through daemon IPC (single approved message): `ok:true`, `msgId=7721332342261844921`, `ts=6:32 PM`, screenshot saved under `media/feishu-main/`; idempotency-key retry returned `deduped:true` with same msgId and did not resend. Next poll recorded the self message as `self_seen` (no routing).
 6. Inbound test with a real group message received after cutover: 1 new non-self text message (`msgId=7721333121483869122`) delivered to `hc-leader` (t2n), `hc-game` (t33), `hc-personal` (t34) — all three `endpoint.delivered`; state `messagesIn=1`, `seen=16`.
-7. Unified send verified after legacy `t2t` was retired: created `/Users/sujie/.local/bin/feishu-send` and `/Users/sujie/.local/bin/channel-loop` wrappers; sent reply via `feishu-send --text "[发飞书]..."` → prefix stripped, `ok:true`, `msgId=7721333575848561652`, screenshot saved; next poll recorded `self_seen`; retry with same idempotency key returned `deduped:true` (no extra send). Dry-run via wrapper and via `channel-loop send --text ... --dry-run` both `ok:true, dryRun:true`.
+7. Unified send verified after legacy `t2t` was retired: the reply was sent through the daemon CLI path with `[发飞书]` prefix stripped → `ok:true`, `msgId=7721333575848561652`, screenshot saved; next poll recorded `self_seen`; retry with same idempotency key returned `deduped:true` (no extra send). Global `~/.local/bin` wrappers were later removed by user request; the versioned repo-local entrypoints are now `<repo>/bin/feishu-send` and `<repo>/bin/channel-loop` (resolve repo root from their own path, call `dist/cli.js`, auto-build if `dist/` missing and `node_modules` exists).
 
 ## Resulting state
 
@@ -20,7 +20,7 @@ Live cutover from legacy `feishu-login` bridge to channel-loop v0.1 in `~/.chann
 
 ## Rollback
 
-1. Stop new daemon: `kill $(python3 -c "import json;print(json.load(open('$HOME/.channel-loop/runtime/daemon.json'))['pid'])")` (or `pkill -f "dist/cli.js run --config $HOME/.channel-loop/config.yaml"`).
+1. Stop new daemon: kill the pid in `~/.channel-loop/runtime/daemon.json` (or `pkill -f "dist/cli.js run --config.*channel-loop/config.yaml"`).
 2. Stop new Chrome only: verify `lsof -nP -iTCP:9333 -sTCP:LISTEN` points to Chrome with `--user-data-dir=.../.channel-loop/...`, then `kill <pid>`.
 3. Restart legacy bridge (old files/state/profile untouched): `bash ~/herdr-worker/feishu-login/start-chrome.sh &` then `cd ~/herdr-worker/feishu-login && bun feishu-loop.mjs`.
 

@@ -40,66 +40,55 @@
 
 ---
 
-## 安装
+## 安装 / 换机器快速开始（git clone → 最少步骤可用）
 
-需要 **Node.js ≥ 22**（原生 `fetch`/`WebSocket`）和一个已安装的 Chrome/Chromium；不需要 Puppeteer/Playwright。
-
-```bash
-# 从仓库安装（npm 发布前的本地安装方式）
-npm install
-npm run build
-npm install -g .        # 或直接：node dist/cli.js <command>
-
-# 发布后：
-# npm i -g channel-loop
-# npx channel-loop ...
-```
-
-## 快速开始（Feishu）
+需要 **Node.js ≥ 22** 和一个已安装的 Chrome/Chromium（自动探测；不需 Puppeteer/Playwright，不需任何 bot SDK，也不需要把脚本安装到全局 PATH）。
 
 ```bash
-# 1. 初始化 state 目录与示例配置（默认 ~/.channel-loop）
-channel-loop init
+git clone <your-repo-url> channel-loop
+cd channel-loop
+npm ci                       # 或 npm install
 
-# 2. 编辑 ~/.channel-loop/config.yaml：
-#    - driverConfig.url 改成你的租户 messenger URL（示例是占位符）
-#    - conversations[].match.name 改成要盯的群名
-#    - endpoints / routes / notifiers 按需改（默认推给 hc 终端 t2n）
+./bin/channel-loop init      # 创建 ~/.channel-loop（config.yaml + state/runtime/logs/media/profiles/locks），并探测本机 Chrome
+# 编辑 ~/.channel-loop/config.yaml：改成你的 tenant URL、群名、endpoint/routes（示例是占位符）
 
-# 3. 准备登录态 profile（二选一）：
-#    a) 复制一份已登录飞书的 Chrome profile 目录到
-#       ~/.channel-loop/profiles/feishu-main/chrome-profile
-#       （若复制的是仍在运行的 profile，请删掉副本里的 SingletonLock/Cookie/Socket）
-#    b) 或让 channel-loop 用该 profile 启动 Chrome 后，在窗口里登录一次（会持久保存）
+./bin/channel-loop login     # 首次登录：打开有头 Chrome 用持久 profile 登录一次（或复制已有已登录 profile 到 profileDir）
+./bin/channel-loop doctor    # 自检：配置 / stateDir / Chrome / CDP / 登录态 / 群定位 / endpoint
+./bin/channel-loop run       # 前台启动 daemon；后台可用 nohup/tmux（service install 见 roadmap）
 
-# 4. 自检：配置 / 状态目录 / Chrome / CDP / 登录态 / 群定位 / endpoint
-channel-loop doctor
-
-# 5. 启动 daemon（前台；后台运行可用 tmux/nohup，service 管理见 roadmap）
-channel-loop run
-
-# 6. 查看状态 / 日志
-channel-loop status
-channel-loop logs -f
-
-# 7. 发消息（经 daemon IPC / Outbox，默认 15s 同内容去重 + 幂等键 + 读回确认）
-channel-loop send --text "hello"                       # 单 channel/单会话可省略 --channel/--to
-channel-loop send --channel feishu-main --to swarm --text "带图" --media ./pic.png
-echo "长文本" | channel-loop send --stdin
-channel-loop send --text "先演练" --dry-run --json
-channel-loop send --channel feishu-main --to swarm --text "reply" --idempotency-key reply:<msg_id> --json
+./bin/feishu-send "hello"    # 仓库内统一发群脚本（缺 dist 时自动构建；经 daemon IPC/Outbox/读回）
+./bin/channel-loop send --text "带图" --media ./pic.png --json
 ```
+
+- 仓库内自带可执行入口（跟着仓库版本走，换机器 clone 即可用，**无需** `npm i -g` 或往 `~/.local/bin` 装 wrapper）：
+  - `bin/channel-loop`：转发到仓库自身 `dist/cli.js`；缺 `dist/` 且已有 `node_modules` 时自动 `npm run build`，否则给出明确构建提示。
+  - `bin/feishu-send`：默认发到 `swarm` 群的封装（等价于 `bin/channel-loop send --to swarm ...`）；支持位置文本、stdin、`--text/--media/--idempotency-key/--dry-run/--json` 透传。
+- **浏览器自动探测**：`driverConfig.chromePath: auto`（默认）会按 `CHANNEL_LOOP_CHROME` / `CHROME_PATH`、系统 Chrome/Chromium/Edge/Brave、`~/.omp/puppeteer/chrome` 与 `~/.cache/puppeteer/chrome` 下的 Chrome for Testing、Linux PATH 等顺序查找；不会写死 `/Users/...` 或机器路径。若复用已有登录 profile，请用与创建该 profile 相同大版本的 Chrome（本机旧 profile 由 Chrome for Testing 157 创建，所以本地 config 显式指向它；新机器用 auto/默认即可）。
+- `./bin/channel-loop login` 打开有头 Chrome（关闭 `--headless`）并停在该 profile 的 messenger 页面，登录后按 Enter 关闭并落盘 Cookie。
+- 可选：`npm run start`（= run）、`npm run doctor`（= doctor）；包内 `bin` 字段为 `channel-loop` / `cloop` / `feishu-send`，仅在想全局安装时存在，非必须。
 
 ### 统一发群方式（替代已下线的旧桥 `hc send t2t [发飞书]`）
 
-- 本机已提供封装脚本，任何 worker/终端可直接调用：
-  - `/Users/sujie/.local/bin/feishu-send "消息内容"`（或 `echo "消息" | /Users/sujie/.local/bin/feishu-send`）
-  - `/Users/sujie/.local/bin/channel-loop send --text "消息内容"`（等价，默认读取 `~/.channel-loop/config.yaml`）
-  - 完整参数：`channel-loop send --channel feishu-main --to swarm --text "..." [--media <path>] [--idempotency-key <key>] [--dry-run] [--json]`
-- 所有发送都经运行中的 daemon IPC → Outbox（幂等键/15s 内容去重/重试）→ 浏览器输入校验 → 发送后读回新自身消息 → 返回真实 `msgId`/截图；daemon 未运行会安全失败。
-- **`[发飞书]` 约定**：`input.stripPrefixes` 默认包含 `[发飞书]`，正文前缀会自动剥掉；仍兼容 `feishu-send "[发飞书]内容"` 或 `channel-loop send --text "[发飞书]内容"`，实际发到群里不含前缀，不会因此重复发送。
+统一入口在**仓库内**（版本化、随仓库走，任何 worker/终端调用仓库路径即可，不用全局安装）：
 
-> 默认**只收不自动回**：新消息通过配置的 `routes` 推给 agent，发消息必须显式调用 `send`（或在你自己 agent 侧决定）。兼容旧习惯：`input.stripPrefixes: ["[发飞书]"]` 会剥掉正文前缀。
+```bash
+# 在仓库根目录（或用绝对仓库路径 <repo>/bin/feishu-send；脚本会自行解析仓库位置与 dist，可在任意 cwd 调用）
+./bin/feishu-send "消息内容"
+echo "消息内容" | ./bin/feishu-send
+./bin/feishu-send --dry-run --text "先演练" --json
+./bin/feishu-send --text "[发飞书]兼容旧前缀" --json
+
+# 等价 CLI
+./bin/channel-loop send --text "消息内容"
+./bin/channel-loop send --channel feishu-main --to swarm --text "reply" --idempotency-key reply:<msg_id> --json
+./bin/channel-loop send --text "带图" --media ./pic.png --json
+# 或直接用仓库内 dist：node <repo>/dist/cli.js send --text "..."
+```
+
+- 所有发送都经运行中的 daemon IPC → Outbox（幂等键/15s 内容去重/重试/卡死恢复）→ 浏览器输入校验 → 发送后读回新自身消息 → 返回真实 `msgId`/截图；daemon 未运行会安全失败。
+- **`[发飞书]` 约定**：`input.stripPrefixes` 默认包含 `[发飞书]`，正文前缀自动剥掉；`feishu-send "[发飞书]内容"` 实际发到群里不含前缀，不会因此重复发送。
+- 若 `dist/cli.js` 不存在：脚本会在已有 `node_modules` 时自动 `npm run build`，没有 `node_modules` 时提示 `npm ci && npm run build`。
+- 不再向 `~/.local/bin` 等全局 PATH 安装 wrapper；换机器只需 clone + `npm ci`。
 
 ## 配置
 

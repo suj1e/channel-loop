@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Repo-local unified group-send entrypoint for the swarm Feishu group (versioned with the repository).
+# Goes through: CLI -> running daemon IPC -> Outbox (idempotency/15s dedupe/retry) -> Feishu input verify -> DOM readback.
+#
+# Usage:
+#   bin/feishu-send "text"                         plain text (joined args)
+#   echo "text" | bin/feishu-send                  read text from stdin
+#   bin/feishu-send --dry-run --text "text" --json flags pass through to `channel-loop send --to swarm`
+#   bin/feishu-send --text "[发飞书]text" --json   legacy [发飞书] prefix is stripped by config input.stripPrefixes
+set -euo pipefail
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+REPO_ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+CLI="$REPO_ROOT/dist/cli.js"
+if [ ! -f "$CLI" ]; then
+  if [ ! -d "$REPO_ROOT/node_modules" ]; then
+    echo "[feishu-send] dist/cli.js missing and node_modules not installed. Run: cd \"$REPO_ROOT\" && npm ci && npm run build" >&2
+    exit 1
+  fi
+  echo "[feishu-send] dist/cli.js missing; building..." >&2
+  (cd "$REPO_ROOT" && npm run build >&2)
+  if [ ! -f "$CLI" ]; then
+    echo "[feishu-send] build failed; run: cd \"$REPO_ROOT\" && npm ci && npm run build" >&2
+    exit 1
+  fi
+fi
+if [ "$#" -eq 0 ]; then
+  exec node "$CLI" send --to swarm --stdin
+fi
+HAS_TO=0
+for arg in "$@"; do
+  if [ "$arg" = "--to" ]; then HAS_TO=1; fi
+done
+TO_ARGS=()
+if [ "$HAS_TO" -eq 0 ]; then TO_ARGS=(--to swarm); fi
+case "$1" in
+  --*) exec node "$CLI" send "${TO_ARGS[@]}" "$@" ;;
+  *) exec node "$CLI" send "${TO_ARGS[@]}" --text "$*" ;;
+esac

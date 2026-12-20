@@ -122,7 +122,7 @@ Commands:
   doctor [--config <path>] [--channel <id>] [--json]
   run [--config <path>] [--channel <id>] [--once]
   status [--config <path>] [--json]
-  send --channel <id> --to <conversation> (--text "..." | --stdin | --file <path>)
+  send [--channel <id>] [--to <conversation>] (--text "..." | --stdin | --file <path>)
        [--media <path>]... [--idempotency-key <key>] [--dry-run] [--direct] [--json]
   channels list [--config <path>] [--json]
   state show [--config <path>] [--channel <id>] [--json]
@@ -378,10 +378,14 @@ async function cmdSend(parsed: ParsedArgs): Promise<number> {
     process.stderr.write(`send: unknown channel "${channelId}"\n`);
     return 2;
   }
-  const conversation = flagStr(parsed, "to");
+  let conversation = flagStr(parsed, "to");
   if (!conversation) {
-    process.stderr.write("send: --to <conversation> is required\n");
-    return 2;
+    if (channel.conversations.length === 1) {
+      conversation = channel.conversations[0].id;
+    } else {
+      process.stderr.write("send: --to <conversation> is required when multiple conversations are configured\n");
+      return 2;
+    }
   }
   let text = readSendText(parsed);
   text = text.replace(/^\uFEFF/, "");

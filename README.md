@@ -82,12 +82,22 @@ channel-loop run
 channel-loop status
 channel-loop logs -f
 
-# 7. 发消息（经 daemon IPC，默认 15s 同内容去重 + 读回确认）
-channel-loop send --channel feishu-main --to swarm --text "hello"
+# 7. 发消息（经 daemon IPC / Outbox，默认 15s 同内容去重 + 幂等键 + 读回确认）
+channel-loop send --text "hello"                       # 单 channel/单会话可省略 --channel/--to
 channel-loop send --channel feishu-main --to swarm --text "带图" --media ./pic.png
-echo "长文本" | channel-loop send --channel feishu-main --to swarm --stdin
-channel-loop send --channel feishu-main --to swarm --text "先演练" --dry-run --json
+echo "长文本" | channel-loop send --stdin
+channel-loop send --text "先演练" --dry-run --json
+channel-loop send --channel feishu-main --to swarm --text "reply" --idempotency-key reply:<msg_id> --json
 ```
+
+### 统一发群方式（替代已下线的旧桥 `hc send t2t [发飞书]`）
+
+- 本机已提供封装脚本，任何 worker/终端可直接调用：
+  - `/Users/sujie/.local/bin/feishu-send "消息内容"`（或 `echo "消息" | /Users/sujie/.local/bin/feishu-send`）
+  - `/Users/sujie/.local/bin/channel-loop send --text "消息内容"`（等价，默认读取 `~/.channel-loop/config.yaml`）
+  - 完整参数：`channel-loop send --channel feishu-main --to swarm --text "..." [--media <path>] [--idempotency-key <key>] [--dry-run] [--json]`
+- 所有发送都经运行中的 daemon IPC → Outbox（幂等键/15s 内容去重/重试）→ 浏览器输入校验 → 发送后读回新自身消息 → 返回真实 `msgId`/截图；daemon 未运行会安全失败。
+- **`[发飞书]` 约定**：`input.stripPrefixes` 默认包含 `[发飞书]`，正文前缀会自动剥掉；仍兼容 `feishu-send "[发飞书]内容"` 或 `channel-loop send --text "[发飞书]内容"`，实际发到群里不含前缀，不会因此重复发送。
 
 > 默认**只收不自动回**：新消息通过配置的 `routes` 推给 agent，发消息必须显式调用 `send`（或在你自己 agent 侧决定）。兼容旧习惯：`input.stripPrefixes: ["[发飞书]"]` 会剥掉正文前缀。
 

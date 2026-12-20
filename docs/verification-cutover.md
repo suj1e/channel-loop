@@ -10,12 +10,13 @@ Live cutover from legacy `feishu-login` bridge to channel-loop v0.1 in `~/.chann
 4. Daemon started headless via `nohup node dist/cli.js run --config ~/.channel-loop/config.yaml`; baseline recorded (14 historical messages, none dispatched).
 5. Outbound test sent through daemon IPC (single approved message): `ok:true`, `msgId=7721332342261844921`, `ts=6:32 PM`, screenshot saved under `media/feishu-main/`; idempotency-key retry returned `deduped:true` with same msgId and did not resend. Next poll recorded the self message as `self_seen` (no routing).
 6. Inbound test with a real group message received after cutover: 1 new non-self text message (`msgId=7721333121483869122`) delivered to `hc-leader` (t2n), `hc-game` (t33), `hc-personal` (t34) — all three `endpoint.delivered`; state `messagesIn=1`, `seen=16`.
+7. Unified send verified after legacy `t2t` was retired: created `/Users/sujie/.local/bin/feishu-send` and `/Users/sujie/.local/bin/channel-loop` wrappers; sent reply via `feishu-send --text "[发飞书]..."` → prefix stripped, `ok:true`, `msgId=7721333575848561652`, screenshot saved; next poll recorded `self_seen`; retry with same idempotency key returned `deduped:true` (no extra send). Dry-run via wrapper and via `channel-loop send --text ... --dry-run` both `ok:true, dryRun:true`.
 
 ## Resulting state
 
 - Daemon: running (Node process), IPC on localhost random port in `runtime/daemon.json`; `status` = ok.
 - Chrome: Chrome for Testing 157 on CDP 9333 with new profile; old profile at `~/herdr-worker/feishu-login/chrome-profile` untouched.
-- State: cursor baselineDone=true, seen=16, lastSeenId=7721333121483869122; stats `messagesIn=1, sendsOk=1, sendsFailed=0`; outbox `idem:cutover-test-v0.1 = sent`.
+- State: cursor baselineDone=true, seen=17, lastSeenId=7721333575848561652; stats `messagesIn=1, sendsOk=2, sendsFailed=0`; outbox `idem:cutover-test-v0.1 = sent` (7721332342261844921) and `idem:cutover-ack-t2t = sent` (7721333575848561652).
 
 ## Rollback
 

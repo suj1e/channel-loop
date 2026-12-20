@@ -41,12 +41,26 @@ Spawns `command` + `args`; Envelope JSON is passed both in env `CHANNEL_LOOP_ENV
 
 Appends one JSON line per Envelope to `path` (testing, shadow verification, async consumers).
 
-## Outbound: agent → IM
+## Outbound: agent → IM (replaces legacy `hc send t2t [发飞书]`)
+
+The legacy bridge worker/terminal (`t2t`) has been retired. Use one of:
 
 ```bash
+# Wrapper (machine-local, PATH includes ~/.local/bin)
+feishu-send "消息内容"
+echo "消息内容" | feishu-send
+
+# CLI (default config ~/.channel-loop/config.yaml; single channel/conversation defaults apply)
+channel-loop send --text "消息内容"
 channel-loop send --channel feishu-main --to swarm --text "reply" \
   --idempotency-key reply:7721321087723637728 --json
+channel-loop send --text "带图" --media /abs/pic.png --json
 ```
+
+Wrapper paths: `/Users/sujie/.local/bin/feishu-send`, `/Users/sujie/.local/bin/channel-loop` (both point at this repo's `dist/cli.js`).
+
+- `[发飞书]` prefix: `input.stripPrefixes` includes `[发飞书]`, so `feishu-send "[发飞书]内容"` sends `内容` (prefix stripped before validation/send; no duplicate). Legacy-style commands keep working.
+- Outbound always goes through daemon IPC → Outbox (`idem:<key>` idempotency, 15s content dedupe, retry, stuck recovery) → Feishu input verification → DOM readback of the new self message → returns `msgId` + screenshot. Sending fails safely if the daemon is not running (`--direct` bypasses IPC only for debugging).
 
 - Recommended idempotency: `reply:<incoming msgId>` so a trigger produces at most one reply.
 - Images/files: `--media /abs/path.png`.

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "7720581045833173953",
+    "self": false,
+    "sender": "苏杰",
+    "time": "5:55 PM",
+    "content": "现在汇报一下呢",
+    "type": "text"
+  },
+  { "id": "7720581872178236345", "self": true, "sender": "miko", "time": "5:56 PM", "content": "收到", "type": "text" }
+]

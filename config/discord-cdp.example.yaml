@@ -1,0 +1,60 @@
+# channel-loop Discord example config (v0.2 planned — browser + real logged-in account, NO bot token/gateway)
+# Selectors and page methods are documented in docs/design.md §6; they must be verified against the live Discord web UI.
+version: 1
+stateDir: ~/.channel-loop
+logLevel: info
+dedupeWindowMs: 15000
+seenMax: 3000
+
+channels:
+  - id: discord-main
+    platform: discord            # adapter ships in v0.2 (feishu-cdp is the v0.1 adapter)
+    driver: browser-cdp
+    pollMs: 15000
+    driverConfig:
+      cdpPort: 9334
+      chromePath: auto
+      profileDir: ~/.channel-loop/profiles/discord-main/chrome-profile
+      url: https://discord.com/channels/@me
+      headless: true
+      autoLaunch: true
+      loginUrlPatterns:
+        - discord.com/login
+      selfName: "<your Discord display name>"
+    conversations:
+      - id: discord-general
+        match:
+          nativeId: "<channelId>"
+          type: group
+        open:
+          via: url
+          url: https://discord.com/channels/<guildId>/<channelId>
+    screenshot:
+      enabled: true
+      onNewMessage: true
+      onSend: true
+      keepDays: 14
+
+endpoints:
+  - id: hc-leader
+    kind: hc
+    hcBin: ${HC_BIN:-hc}
+    target: t2n
+    maxChars: 6000
+
+routes:
+  - match:
+      channel: discord-main
+      conversation: discord-general
+    endpoints: [hc-leader]
+
+notifiers:
+  - kind: stdout
+    events: [login_lost, page_changed, disconnected, recovered, send_failed]
+
+input:
+  stripPrefixes: ["[发飞书]"]
+
+security:
+  redactSecrets: true
+  logMessageText: true

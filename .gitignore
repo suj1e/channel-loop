@@ -1,0 +1,51 @@
+# Dependencies / build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Runtime state / credentials / logs / screenshots (NEVER commit)
+state/
+runtime/
+logs/
+media/
+locks/
+profiles/
+chrome-profile/
+*.chrome-profile/
+.channel-loop/
+.shadow/
+.env
+.env.*
+*.log
+*.jsonl
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+cookies*
+*Cookies*
+SingletonLock
+SingletonCookie
+SingletonSocket
+alert-*.png
+newmsg-*.png
+send-*.png
+chrome-relaunch.log
+
+# Local research raw data and scratch (kept in workdir, not published)
+data/
+skeleton/
+tests/tmp/
+tmp/
+.DS_Store
+*.tmp
+
+# Workdir-only notes (copies published under docs/)
+/research.md
+/design.md

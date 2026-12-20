@@ -1,0 +1,45 @@
+{
+  "name": "channel-loop",
+  "version": "0.1.0",
+  "description": "Generic browser-CDP loop channel bridge: real logged-in IM accounts (Feishu, Discord) to local agents",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "channel-loop": "./dist/cli.js",
+    "cloop": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "config",
+    "docs",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "DISCLAIMER.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check src tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "tsx src/cli/index.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.6.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

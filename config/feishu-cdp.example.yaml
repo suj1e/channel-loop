@@ -1,0 +1,97 @@
+# channel-loop example config (Feishu via browser CDP + real logged-in account)
+# Placeholders only; copy to ~/.channel-loop/config.yaml and fill in your own tenant URL / group name.
+version: 1
+stateDir: ~/.channel-loop
+logLevel: info
+dedupeWindowMs: 15000
+seenMax: 3000
+
+channels:
+  - id: feishu-main
+    platform: feishu
+    driver: browser-cdp
+    pollMs: 25000
+    driverConfig:
+      cdpPort: 9333
+      chromePath: auto                 # auto | /path/to/Chrome | google-chrome
+      profileDir: ~/.channel-loop/profiles/feishu-main/chrome-profile
+      url: https://<tenant>.feishu.cn/next/messenger/
+      headless: true
+      autoLaunch: true
+      launchArgs:
+        - --password-store=basic
+        - --use-mock-keychain
+        - --no-sandbox
+        - --disable-background-timer-throttling
+        - --disable-backgrounding-occluded-windows
+        - --disable-renderer-backgrounding
+      loginUrlPatterns:
+        - accounts.feishu.cn
+    conversations:
+      - id: swarm
+        match:
+          name: swarm
+          type: group
+    screenshot:
+      enabled: true
+      onNewMessage: true
+      onSend: true
+      keepDays: 14
+    senderNameFallback: true
+
+endpoints:
+  - id: hc-leader
+    kind: hc
+    hcBin: ${HC_BIN:-hc}
+    target: t2n
+    maxChars: 6000
+    oneLine: false
+    format: |
+      【{conversationName}群消息】群：{conversationName} | 发送人：{sender}（对方） | 时间：{ts} | 原文：{text} | msg_id={msgId} | 检测时间：{receivedAt}
+  - id: hc-game
+    kind: hc
+    hcBin: ${HC_BIN:-hc}
+    target: t33
+    maxChars: 6000
+  - id: hc-personal
+    kind: hc
+    hcBin: ${HC_BIN:-hc}
+    target: t34
+    maxChars: 6000
+  # - id: shell-agent
+  #   kind: command
+  #   command: /usr/bin/env
+  #   args: ["node", "examples/echo-agent.mjs"]   # receives CHANNEL_LOOP_ENVELOPE env / stdin JSON
+
+routes:
+  - match:
+      channel: feishu-main
+      conversation: swarm
+      types: [text]
+    endpoints: [hc-leader, hc-game, hc-personal]
+  - match:
+      channel: feishu-main
+      conversation: swarm
+    endpoints: [hc-leader]
+
+notifiers:
+  - kind: hc
+    hcBin: ${HC_BIN:-hc}
+    target: t2n
+    events: [login_lost, page_changed, disconnected, recovered, send_failed]
+  - kind: stdout
+    events: [login_lost, page_changed, disconnected, recovered, send_failed]
+
+access:
+  allowedConversations: []
+  allowedSenders: []
+  requireMention: false
+  maxSendsPerMinute: 12
+
+input:
+  stripPrefixes:
+    - "[发飞书]"
+
+security:
+  redactSecrets: true
+  logMessageText: true

@@ -1,0 +1,7 @@
+[
+  { "id": "m1", "self": false, "sender": "苏杰", "time": "6:00 PM", "content": "第一条", "type": "text" },
+  { "id": "m2", "self": false, "sender": "", "time": "6:01 PM", "content": "连续第二条（无发送人）", "type": "text" },
+  { "id": "m3", "self": true, "sender": "miko", "time": "6:02 PM", "content": "回复", "type": "text" },
+  { "id": "m4", "self": true, "sender": "", "time": "6:03 PM", "content": "连续自己", "type": "text" },
+  { "id": "m5", "self": false, "sender": "苏杰", "time": "6:04 PM", "content": "对方再说一句", "type": "text" }
+]

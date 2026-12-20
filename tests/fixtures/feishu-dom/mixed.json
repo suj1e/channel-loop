@@ -1,0 +1,7 @@
+[
+  { "id": "a1", "self": false, "sender": "苏杰", "time": "6:00 PM", "content": "文本消息", "type": "text" },
+  { "id": "a2", "self": false, "sender": "苏杰", "time": "6:01 PM", "content": "会议卡片内容", "type": "card" },
+  { "id": "a3", "self": true, "sender": "miko", "time": "6:02 PM", "content": "", "type": "img-message" },
+  { "id": "a4", "self": false, "sender": "苏杰", "time": "6:03 PM", "content": "", "type": "file-message" },
+  { "id": "a1", "self": false, "sender": "苏杰", "time": "6:00 PM", "content": "文本消息", "type": "text" }
+]
